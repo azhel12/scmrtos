@@ -48,8 +48,6 @@
 
 using namespace OS;
 
-OS::TPrioMaskTable OS::PrioMaskTable;
-
 void TBaseProcess::init_stack_frame( stack_item_t * Stack
                                    , void (*exec)()
                                 #if scmRTOS_DEBUG_ENABLE == 1
@@ -73,7 +71,7 @@ interrupt(SYSTEM_TIMER_VECTOR) OS::SystemTimer_ISR()
 {
     scmRTOS_ISRW_TYPE ISR;
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_NEST_INTS_ENABLE == 1
     ENABLE_NESTED_INTERRUPTS();

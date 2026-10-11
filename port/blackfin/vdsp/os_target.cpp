@@ -94,7 +94,7 @@ EX_INTERRUPT_HANDLER(OS::system_timer_isr)
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 }
 //------------------------------------------------------------------------------

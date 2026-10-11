@@ -87,7 +87,7 @@ OS_INTERRUPT void OS::SysTick_Handler()
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 }
 //------------------------------------------------------------------------------
 

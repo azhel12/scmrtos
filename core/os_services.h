@@ -57,7 +57,7 @@ namespace OS
     class TService : protected TKernelAgent
     {
     protected:
-        TService() : TKernelAgent() { }
+        constexpr TService() : TKernelAgent() { }
 
         INLINE static TProcessMap  cur_proc_prio_tag()  { return get_prio_tag(cur_proc_priority()); }
         INLINE static TProcessMap  highest_prio_tag(TProcessMap map)
@@ -196,7 +196,7 @@ namespace OS
         enum TValue { efOn = 1, efOff= 0 };     // prefix 'ef' means: "Event Flag"
 
     public:
-        INLINE TEventFlag(TValue init_val = efOff) : ProcessMap(0), Value(init_val) { }
+        constexpr TEventFlag(TValue init_val = efOff) : ProcessMap(0), Value(init_val) { }
 
                bool wait(timeout_t timeout = 0);
         INLINE void signal();
@@ -222,7 +222,7 @@ namespace OS
     class TMutex : protected TService
     {
     public:
-        INLINE TMutex() : ProcessMap(0), ValueTag(0) { }
+        constexpr TMutex() : ProcessMap(0), ValueTag(0) { }
                void lock();
                void unlock();
         INLINE void unlock_isr();
@@ -262,7 +262,7 @@ namespace OS
     class TChannel : protected TService
     {
     public:
-        INLINE TChannel(uint8_t* buf, uint8_t size) 
+        constexpr TChannel(uint8_t* buf, uint8_t size)
             : ProducersProcessMap(0)
             , ConsumersProcessMap(0)
             , Cbuf(buf, size)
@@ -299,7 +299,7 @@ namespace OS
     class channel : protected TService
     {
     public:
-        INLINE channel() : ProducersProcessMap(0)
+        constexpr channel() : ProducersProcessMap(0)
                          , ConsumersProcessMap(0)
                          , pool()
         {
@@ -349,7 +349,7 @@ namespace OS
     class TBaseMessage : protected TService
     {
     public:
-        INLINE TBaseMessage() : ProcessMap(0), NonEmpty(false) { }
+        constexpr TBaseMessage() : ProcessMap(0), NonEmpty(false) { }
 
                bool wait  (timeout_t timeout = 0);
         INLINE void send();
@@ -366,7 +366,7 @@ namespace OS
     class message : public TBaseMessage
     {
     public:
-        INLINE message() : TBaseMessage()   { }
+        constexpr message() : TBaseMessage(), Msg() { }
         INLINE const T& operator= (const T& msg) { TCritSect cs; *(const_cast<T*>(&Msg)) = msg; return const_cast<const T&>(Msg); }
         INLINE          operator T() const       { TCritSect cs; return const_cast<const T&>(Msg); }
         INLINE void            out(T& msg)       { TCritSect cs; msg = const_cast<T&>(Msg); }

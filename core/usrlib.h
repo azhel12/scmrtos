@@ -67,7 +67,8 @@ namespace usr
     class TCbuf
     {
     public:
-        TCbuf(uint8_t* const Address, const uint8_t Size);
+        constexpr TCbuf(uint8_t* const Address, const uint8_t Size)
+            : buf(Address), size(Size), count(0), first(0), last(0) { }
         bool write(const uint8_t* data, const uint8_t Count);
         void read(uint8_t* const data, const uint8_t Count);
         uint8_t get_count() const { return count; }
@@ -118,7 +119,7 @@ namespace usr
     class ring_buffer
     {
     public:
-        ring_buffer() : Count(0), First(0), Last(0) { }
+        constexpr ring_buffer() : Count(0), First(0), Last(0), Buf() { }
 
         //----------------------------------------------------------------
         //

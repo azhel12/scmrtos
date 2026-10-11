@@ -1,0 +1,3 @@
+#ifndef scmRTOS_EXTENSIONS_H
+#define scmRTOS_EXTENSIONS_H
+#endif

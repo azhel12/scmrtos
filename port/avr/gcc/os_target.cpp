@@ -48,8 +48,6 @@
 
 using namespace OS;
 
-OS::TPrioMaskTable OS::PrioMaskTable;
-
 
 //    AVR hardware stack pointer (SP) points to empty location and
 //  post-decrement is used, "push reg" is "*SP-- = reg"
@@ -122,7 +120,7 @@ OS_INTERRUPT void SYSTEM_TIMER_VECTOR(void)
 #if scmRTOS_SYSTIMER_HOOK_ENABLE == 1
     system_timer_user_hook();
 #endif
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_NEST_INTS_ENABLE == 1
     ENABLE_NESTED_INTERRUPTS();

@@ -48,8 +48,6 @@
 
 using namespace OS;
 
-OS::TPrioMaskTable OS::PrioMaskTable;
-
 //------------------------------------------------------------------------------
 void TBaseProcess::init_stack_frame( stack_item_t * Stack
                                    , void (*exec)() 
@@ -126,7 +124,7 @@ OS_INTERRUPT void OS::system_timer_isr()
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_NEST_INTS_ENABLE == 1
     ENABLE_NESTED_INTERRUPTS();

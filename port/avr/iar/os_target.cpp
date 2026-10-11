@@ -48,8 +48,6 @@
 
 using namespace OS;
 
-OS::TPrioMaskTable OS::PrioMaskTable;
-
 OS::TSavedSP OS::SavedSP;
 
 #define REGS_COUNT 29     //  29 regs : r0:r15 (16 regs), r17:r27 (11 regs), r30:r31
@@ -125,7 +123,7 @@ OS_INTERRUPT void OS_SystemTimer_ISR()
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_NEST_INTS_ENABLE == 1
     ENABLE_NESTED_INTERRUPTS();

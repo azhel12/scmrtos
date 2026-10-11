@@ -49,14 +49,6 @@ using namespace usr;
 //
 //
 //
-TCbuf::TCbuf(uint8_t* const Address, const uint8_t Size) :
-        buf(Address),
-        size(Size),
-        count(0),
-        first(0),
-        last(0)
-{
-}
 //------------------------------------------------------------------------------
 bool TCbuf::write(const uint8_t* data, const uint8_t Count)
 {
@@ -114,7 +106,7 @@ void TCbuf::push(const uint8_t item)
 {
     buf[last] = item;
     last++;
-    count++;
+    count = count + 1;
 
     if(last == size)
         last = 0;
@@ -129,7 +121,7 @@ uint8_t TCbuf::pop()
 {
     uint8_t item = buf[first];
 
-    count--;
+    count = count - 1;
     first++;
     if(first == size)
         first = 0;

@@ -184,24 +184,7 @@ private:
 namespace OS
 {
 
-struct TPrioMaskTable
-{
-    TPrioMaskTable()
-    {
-        TProcessMap pm = 0x01;
-        for(uint8_t i = 0; i < sizeof(Table)/sizeof(Table[0]); i++)
-        {
-            Table[i] = pm;
-            pm <<= 1;
-        }
-    }
-
-    TProcessMap Table[scmRTOS_PROCESS_COUNT+1];
-};
-
-extern TPrioMaskTable PrioMaskTable;
-
-INLINE OS::TProcessMap get_prio_tag(const uint_fast8_t pr) { return PrioMaskTable.Table[pr]; }
+INLINE OS::TProcessMap get_prio_tag(const uint_fast8_t pr) { return static_cast<OS::TProcessMap>(OS::TProcessMap(1) << pr); }
 
 #if scmRTOS_PRIORITY_ORDER == 0
     INLINE uint8_t highest_priority(TProcessMap pm)
@@ -218,9 +201,9 @@ INLINE OS::TProcessMap get_prio_tag(const uint_fast8_t pr) { return PrioMaskTabl
 #else
     INLINE uint8_t highest_priority(TProcessMap pm)
     {
-        uint8_t pr = scmRTOS_PROCESS_COUNT;
+        uint8_t pr = OS::PROCESS_COUNT - 1;
 
-        while( !(pm & (1 << scmRTOS_PROCESS_COUNT) ) )
+        while( !(pm & (OS::TProcessMap(1) << (OS::PROCESS_COUNT - 1)) ) )
         {
             pr--;
             pm <<= 1;
@@ -293,14 +276,16 @@ namespace OS
         {
             // STM8 can (atomically) increment byte in memory, but IAR 1.20 and 1.30 - can't :-(
             TCritSect cs;
-            Kernel.ISR_NestCount++;
+            Kernel::ISR_NestCount = Kernel::ISR_NestCount + 1;
         }
         //-----------------------------------------------------
         INLINE void ISR_Exit()
         {
             TCritSect cs; // FIXME: disable_interrupts() is enough ?
-            if(--Kernel.ISR_NestCount) return;
-            Kernel.sched_isr();
+            uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+            Kernel::ISR_NestCount = nest;
+            if(nest) return;
+            Kernel::sched_isr();
         }
         //-----------------------------------------------------
     };
@@ -321,9 +306,11 @@ namespace OS
         INLINE void ISR_Enter() // volatile
         {
             TCritSect cs;
-            if(Kernel.ISR_NestCount++ == 0)
+            uint_fast8_t nest = Kernel::ISR_NestCount;
+            Kernel::ISR_NestCount = nest + 1;
+            if(nest == 0)
             {
-                Kernel.ProcessTable[Kernel.CurProcPriority]->StackPointer = get_stack_pointer();
+                Kernel::ProcessTable[Kernel::CurProcPriority].StackPointer = get_stack_pointer();
                 set_isr_stack_pointer();
             }
         }
@@ -331,9 +318,11 @@ namespace OS
         INLINE void ISR_Exit()
         {
             TCritSect cs; // FIXME: disable_interrupts() is enough ?
-            if(--Kernel.ISR_NestCount) return;
-            set_stack_pointer(Kernel.ProcessTable[Kernel.CurProcPriority]->StackPointer);
-            Kernel.sched_isr();
+            uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+            Kernel::ISR_NestCount = nest;
+            if(nest) return;
+            set_stack_pointer(Kernel::ProcessTable[Kernel::CurProcPriority].StackPointer);
+            Kernel::sched_isr();
         }
         //-----------------------------------------------------
     };

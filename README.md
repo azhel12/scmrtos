@@ -1,6 +1,11 @@
 scmRTOS
 =======
 
+> **This fork:** full-static task model — the task set is a compile-time list
+> (`OS::AppTasks`), tasks are types (`OS::Task<T, stack>`), priorities, process
+> count and kernel tables are constants, no run-time constructors. Services are
+> unchanged. Requires C++20.
+
 Breif Description
 -----------------
 scmRTOS is tiny Real-Time Preemptive Operating System intended for use with Single-Chip Microcontrollers. scmRTOS is capable to run on tiny uCs with as small amount of RAM as 512 bytes. The RTOS is written on C++ and supports various platforms.

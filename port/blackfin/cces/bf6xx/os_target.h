@@ -122,9 +122,8 @@ typedef uint16_t status_reg_t;
 //
 //    Target-specific checks
 //
-#if scmRTOS_PROCESS_COUNT > 30 
-#error "Process count is too much! Currently up 30 processes is supported."
-#endif
+// The process count limit (at most 30 user processes) is checked next to the
+// priority functions, once OS::AppTasks is known.
 
 
 //-----------------------------------------------------------------------------
@@ -148,7 +147,8 @@ private:
 //
 namespace OS
 {
-    INLINE TProcessMap get_prio_tag(const uint_fast8_t pr) { return 1<<pr; }
+    INLINE TProcessMap get_prio_tag(const uint_fast8_t pr) { return static_cast<TProcessMap>(TProcessMap(1) << pr); }
+    static_assert(AppTasks::size <= 30, "Process count is too much! Currently up 30 processes is supported.");
     
     #if scmRTOS_PRIORITY_ORDER == 0
     inline uint8_t highest_priority(TProcessMap pm)
@@ -235,15 +235,19 @@ namespace OS
         //-----------------------------------------------------
         INLINE void isr_enter()
         {
-            Kernel.ISR_NestCount++;
+            Kernel::ISR_NestCount = Kernel::ISR_NestCount + 1;
         }
         //-----------------------------------------------------
         INLINE void isr_exit()
         {
             TCritSect cs;
             
-            if(--Kernel.ISR_NestCount) return;
-            Kernel.sched_isr();
+            uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+            
+            Kernel::ISR_NestCount = nest;
+            
+            if(nest) return;
+            Kernel::sched_isr();
         }
         //-----------------------------------------------------
     };

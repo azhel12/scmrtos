@@ -161,14 +161,20 @@
 #endif
 
 //----------------- scmRTOS_SUSPENDED_PROCESS_ENABLE ---------------------------
-#ifndef scmRTOS_SUSPENDED_PROCESS_ENABLE
-#define scmRTOS_SUSPENDED_PROCESS_ENABLE  0
+//  Obsolete: the start state is a compile-time property of each task
+//  (`static constexpr OS::TProcessStartState start_state = OS::pssSuspended;`
+//  in the task type), folded into the initial ready map at no cost.
+#if defined(scmRTOS_SUSPENDED_PROCESS_ENABLE) && (scmRTOS_SUSPENDED_PROCESS_ENABLE != 0)
+#error "scmRTOS_SUSPENDED_PROCESS_ENABLE is obsolete: declare `start_state = OS::pssSuspended` in the task type."
 #endif
 
-#if (scmRTOS_SUSPENDED_PROCESS_ENABLE < 0) || (scmRTOS_SUSPENDED_PROCESS_ENABLE > 1)
-#error "Error: scmRTOS_SUSPENDED_PROCESS_ENABLE must have values 0 or 1 only!"
+//----------------- scmRTOS_MIN_STACK_SIZE -------------------------------------
+//  Port-defined lower bound for a process stack, in bytes (initial context
+//  frame); checked against every task at compile time. 0 = no check.
+#ifndef scmRTOS_MIN_STACK_SIZE
+#define scmRTOS_MIN_STACK_SIZE 0
 #endif
-     
+
 //----------------- User Hooks inlining ----------------------------------------
 #ifndef INLINE_SYS_TIMER_HOOK
 #define INLINE_SYS_TIMER_HOOK
@@ -185,230 +191,104 @@
 
 //------------------------------------------------------------------------------
 //
-///    Priority and process map type definitions
+///    Compile-time task set
 //
+//    The whole task set is fixed at compile time: the project lists its tasks in
+//    scmRTOS_TASKS.h as `OS::AppTasks = OS::TaskList<A, B, C>` (forward
+//    declarations are enough). Priority == position in the list (first ==
+//    highest), the idle process is implicitly appended as the lowest. From this
+//    list the kernel derives the process count, the process map width, the
+//    control block array and every priority as constants.
 //
+namespace OS
+{
+    template<class... Tasks>
+    struct TaskList
+    {
+        static constexpr uint_fast8_t size = sizeof...(Tasks);
+    };
+
+    struct idle_process;
+
+    namespace detail
+    {
+        template<class A, class B> struct is_same       { static constexpr bool value = false; };
+        template<class A>          struct is_same<A, A> { static constexpr bool value = true;  };
+
+        template<bool C, class A, class B> struct conditional              { typedef A type; };
+        template<class A, class B>         struct conditional<false, A, B> { typedef B type; };
+
+        // Position of T in the list, or the list size when T is absent.
+        template<class T, class L> struct index_of;
+        template<class T>
+        struct index_of<T, TaskList<> >              { static constexpr uint_fast8_t value = 0; };
+        template<class T, class... Ts>
+        struct index_of<T, TaskList<T, Ts...> >      { static constexpr uint_fast8_t value = 0; };
+        template<class T, class U, class... Ts>
+        struct index_of<T, TaskList<U, Ts...> >      { static constexpr uint_fast8_t value = 1 + index_of<T, TaskList<Ts...> >::value; };
+
+        template<class T, class... Ts>
+        constexpr uint_fast8_t count_of() { return (0 + ... + (is_same<T, Ts>::value ? 1 : 0)); }
+
+        template<class... Ts>
+        constexpr bool all_unique(TaskList<Ts...>) { return ((count_of<Ts, Ts...>() == 1) && ...); }
+
+        // Index of the lowest / highest set bit (map != 0).
+        constexpr uint_fast8_t lowest_bit(unsigned long long m)  { uint_fast8_t i = 0;  while(!(m & 1)) { m >>= 1; ++i; } return i; }
+        constexpr uint_fast8_t highest_bit(unsigned long long m) { uint_fast8_t i = 0;  while(m >>= 1) ++i; return i; }
+    }
+}
+
+#include "scmRTOS_TASKS.h"
+
 namespace OS
 {
     const uint_fast8_t MAX_PROCESS_COUNT = 32;
 
-    #if scmRTOS_PROCESS_COUNT < 8
-        typedef uint_fast8_t TProcessMap;
-    #elif scmRTOS_PROCESS_COUNT < 16
-        typedef uint_fast16_t TProcessMap;
-    #else
-        typedef uint_fast32_t TProcessMap;
-    #endif
-    //------------------------------------------------------
-#if scmRTOS_PRIORITY_ORDER == 0
-    enum TPriority {
-        #if scmRTOS_PROCESS_COUNT   > 0
-            pr0,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 1
-            pr1,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 2
-            pr2,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 3
-            pr3,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 4
-            pr4,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 5
-            pr5,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 6
-            pr6,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 7
-            pr7,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 8
-            pr8,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 9
-            pr9,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 10
-            pr10,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 11
-            pr11,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 12
-            pr12,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 13
-            pr13,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 14
-            pr14,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 15
-            pr15,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 16
-            pr16,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 17
-            pr17,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 18
-            pr18,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 19
-            pr19,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 20
-            pr20,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 21
-            pr21,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 22
-            pr22,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 23
-            pr23,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 24
-            pr24,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 25
-            pr25,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 26
-            pr26,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 27
-            pr27,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 28
-            pr28,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 29
-            pr29,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 30
-            pr30,
-        #endif
-        #if (scmRTOS_PROCESS_COUNT   > 31) || (scmRTOS_PROCESS_COUNT   < 1)
-            #error "Invalid Process Count specification! Must be from 1 to 31."
-        #endif
-            prIDLE
-    };
-#else   // scmRTOS_PRIORITY_ORDER == 1
-    enum TPriority {
-            prIDLE,
-        #if scmRTOS_PROCESS_COUNT   > 30
-            pr30,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 29
-            pr29,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 28
-            pr28,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 27
-            pr27,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 26
-            pr26,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 25
-            pr25,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 24
-            pr24,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 23
-            pr23,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 22
-            pr22,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 21
-            pr21,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 20
-            pr20,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 19
-            pr19,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 18
-            pr18,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 17
-            pr17,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 16
-            pr16,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 15
-            pr15,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 14
-            pr14,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 13
-            pr13,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 12
-            pr12,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 11
-            pr11,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 10
-            pr10,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 9
-            pr9,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 8
-            pr8,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 7
-            pr7,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 6
-            pr6,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 5
-            pr5,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 4
-            pr4,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 3
-            pr3,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 2
-            pr2,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 1
-            pr1,
-        #endif
-        #if scmRTOS_PROCESS_COUNT   > 0
-            pr0
-        #endif
-        #if (scmRTOS_PROCESS_COUNT   > 31) || (scmRTOS_PROCESS_COUNT   < 1)
-            #error "Invalid Process Count specification! Must be from 1 to 31."
-        #endif
-    };
-#endif //scmRTOS_PRIORITY_ORDER
+    // User tasks + idle.
+    const uint_fast8_t PROCESS_COUNT = AppTasks::size + 1;
+
+    static_assert(AppTasks::size >= 1, "OS::AppTasks must list at least one task");
+    static_assert(PROCESS_COUNT <= MAX_PROCESS_COUNT, "too many tasks: at most 31 + idle");
+
+    // Narrowest bitmap that holds every process, as classic scmRTOS did.
+    typedef detail::conditional< (PROCESS_COUNT <= 8),  uint_fast8_t,
+            typename detail::conditional< (PROCESS_COUNT <= 16), uint_fast16_t,
+                                          uint_fast32_t >::type >::type TProcessMap;
+
+    typedef uint_fast8_t TPriority;   // priority == control block index == map bit
+
+    namespace detail
+    {
+        // List position (idle == AppTasks::size) -> priority, honouring the
+        // port's priority order.
+        constexpr TPriority priority_of(uint_fast8_t idx)
+        {
+            return (scmRTOS_PRIORITY_ORDER == 0)
+                       ? static_cast<TPriority>(idx)                         // first == 0 (highest)
+                       : static_cast<TPriority>(PROCESS_COUNT - 1 - idx);    // idle == 0 (lowest)
+        }
+
+        // Direct process map -> priority table for ports without a fast bit
+        // scan (order 0): v[map] = index of the lowest set bit.
+        template<unsigned Bits>
+        struct prio_lut_t { uint8_t v[1u << Bits]; };
+
+        template<unsigned Bits>
+        consteval prio_lut_t<Bits> make_prio_lut()
+        {
+            prio_lut_t<Bits> t{};
+            for (unsigned m = 0; m < (1u << Bits); ++m)
+            {
+                uint8_t p = 0xFF;                   // m == 0 never happens: idle is always ready
+                for (unsigned b = 0; b < Bits; ++b)
+                    if (m & (1u << b)) { p = static_cast<uint8_t>(b); break; }
+                t.v[m] = p;
+            }
+            return t;
+        }
+    }
 }
-//-----------------------------------------------------------------------------
-//
-//     Process's constructor inlining control: default behaviour
-//
-#ifndef INLINE_PROCESS_CTOR
-#define INLINE_PROCESS_CTOR
-#endif
 
 //-----------------------------------------------------------------------------
 //

@@ -120,6 +120,14 @@ typedef uint32_t status_reg_t;
 
 //-----------------------------------------------------------------------------
 //
+//    Smallest usable process stack: the initial context frame built by
+//    init_stack_frame() plus up to 4 bytes lost to 8-byte alignment.
+//    OS::Task<> checks every stack against it at compile time.
+//
+#define scmRTOS_MIN_STACK_SIZE  (16*4 + 4)     // xPSR, PC, LR, R12, R0-R3, R4-R11
+
+//-----------------------------------------------------------------------------
+//
 //     Include project-level configurations
 //    !!! The order of includes is important !!!
 //
@@ -241,14 +249,16 @@ namespace OS
         INLINE void ISR_Enter()
         {
             TCritSect cs;
-            Kernel.ISR_NestCount++;
+            Kernel::ISR_NestCount = Kernel::ISR_NestCount + 1;
         }
         //-----------------------------------------------------
         INLINE void ISR_Exit()
         {
             TCritSect cs;
-            if(--Kernel.ISR_NestCount) return;
-            Kernel.sched_isr();
+            uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+            Kernel::ISR_NestCount = nest;
+            if(nest) return;
+            Kernel::sched_isr();
         }
         //-----------------------------------------------------
     };

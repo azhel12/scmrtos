@@ -147,6 +147,18 @@ typedef uint32_t status_reg_t;
 
 //-----------------------------------------------------------------------------
 //
+//    Smallest usable process stack: the initial context frame built by
+//    init_stack_frame() plus up to 4 bytes lost to 8-byte alignment.
+//    OS::Task<> checks every stack against it at compile time.
+//
+#if (defined __SOFTFP__)
+#define scmRTOS_MIN_STACK_SIZE  (16*4 + 4)     // xPSR, PC, LR, R12, R0-R3, R4-R11
+#else
+#define scmRTOS_MIN_STACK_SIZE  (17*4 + 4)     // ... + EXC_RETURN
+#endif
+
+//-----------------------------------------------------------------------------
+//
 //     Include project-level configurations
 //    !!! The order of includes is important !!!
 //
@@ -239,23 +251,32 @@ namespace OS
 INLINE OS::TProcessMap get_prio_tag(const uint_fast8_t pr) { return static_cast<OS::TProcessMap> (1 << pr); }
 
 #if scmRTOS_PRIORITY_ORDER == 0
+    // Ascending order (ARMv6-M / Cortex-M0(+), which lacks CLZ): highest-urgency
+    // ready process == lowest set bit. Few processes -> direct constexpr table
+    // (1x ldrb, like the classic small-count table; PROCESS_COUNT comes from
+    // OS::AppTasks). Many processes -> de Bruijn lookup (the classic >5
+    // algorithm). The choice is made at compile time. Both return ntz(pm).
     INLINE uint_fast8_t highest_priority(TProcessMap pm)
     {
-        extern TPriority const PriorityTable[];
-
-        #if scmRTOS_PROCESS_COUNT < 6
-            return PriorityTable[pm];
-        #else
+        if constexpr (PROCESS_COUNT <= 6)                      // few processes: direct table
+        {
+            static constexpr auto lut = detail::make_prio_lut<PROCESS_COUNT>();
+            return lut.v[pm];
+        }
+        else                                                   // many: de Bruijn
+        {
+            static const uint8_t debruijn[64] = {
+                 32, 0, 1,12, 2, 6,0xFF,13, 3,0xFF, 7,0xFF,0xFF,0xFF,0xFF,14,
+                 10, 4,0xFF,0xFF, 8,0xFF,0xFF,25,0xFF,0xFF,0xFF,0xFF,0xFF,21,27,15,
+                 31,11, 5,0xFF,0xFF,0xFF,0xFF,0xFF, 9,0xFF,0xFF,24,0xFF,0xFF,20,26,
+                 30,0xFF,0xFF,0xFF,0xFF,23,0xFF,19,29,0xFF,22,18,28,17,16,0xFF };
             uint32_t x = pm;
-            x = x & -x;                             // Isolate rightmost 1-bit.
-
-                                                // x = x * 0x450FBAF
-            x = (x << 4) | x;                       // x = x*17.
-            x = (x << 6) | x;                       // x = x*65.
-            x = (x << 16) - x;                      // x = x*65535.
-
-            return PriorityTable[x >> 26];
-        #endif  // scmRTOS_PROCESS_COUNT < 6
+            x = x & -x;                  // isolate rightmost 1-bit
+            x = (x << 4) | x;            // *17
+            x = (x << 6) | x;            // *65
+            x = (x << 16) - x;           // *65535
+            return debruijn[x >> 26];
+        }
     }
 #else
     INLINE uint_fast8_t highest_priority(TProcessMap pm)
@@ -325,14 +346,16 @@ private:
     INLINE void ISR_Enter()
     {
         TCritSect cs;
-        Kernel.ISR_NestCount++;
+        Kernel::ISR_NestCount = Kernel::ISR_NestCount + 1;
     }
     //-----------------------------------------------------
     INLINE void ISR_Exit()
     {
         TCritSect cs;
-        if(--Kernel.ISR_NestCount) return;
-        Kernel.sched_isr();
+        uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+        Kernel::ISR_NestCount = nest;
+        if(nest) return;
+        Kernel::sched_isr();
     }
     //-----------------------------------------------------
 };
@@ -356,7 +379,7 @@ INLINE void system_timer_isr()
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 }
 
 } // namespace OS

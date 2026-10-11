@@ -48,8 +48,6 @@
 
 using namespace OS;
 
-OS::TPrioMaskTable OS::PrioMaskTable;
-
 // FIXME: Context save/restore routine in os_target_asm.s does not depend on .vregs size
 //  But for IAR 1.20 and 1.30 .vregs size does not depend of IDE virtual regs number setting.
 //  Is .vregs section size fixed by IAR to 16 bytes and 12 bytes is compiler-limitation
@@ -147,7 +145,7 @@ INTERRUPT_HANDLER(OS_SystemTimer_ISR, SYSTEM_TIMER_VECTOR)
     system_timer_user_hook();
 #endif
 
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_NEST_INTS_ENABLE == 1
     // Enable all priority levels (including lower and equal than this handler)

@@ -265,24 +265,28 @@ namespace OS
 
     INLINE TPriority highest_priority(TProcessMap pm)
     {
-        extern TPriority const PriorityTable[];
-
-        #if scmRTOS_PROCESS_COUNT < 6
-            return PriorityTable[pm];
-        #else
-            // Thanks to sergeeff, Yuri Tiomkin, Alexey Musin
-
-            // http://www.hackersdelight.org/HDcode/ntz.cc
+        // Ascending order: highest-urgency ready process == lowest set bit.
+        // Few processes -> direct constexpr table (PROCESS_COUNT is a
+        // compile-time constant). Many -> count-independent de Bruijn. Both return ntz(pm).
+        if constexpr (PROCESS_COUNT <= 6)                      // few processes: direct table
+        {
+            static constexpr auto lut = detail::make_prio_lut<PROCESS_COUNT>();
+            return lut.v[pm];
+        }
+        else                                                   // many: de Bruijn
+        {
+            static const uint8_t debruijn[64] = {
+                 32, 0, 1,12, 2, 6,0xFF,13, 3,0xFF, 7,0xFF,0xFF,0xFF,0xFF,14,
+                 10, 4,0xFF,0xFF, 8,0xFF,0xFF,25,0xFF,0xFF,0xFF,0xFF,0xFF,21,27,15,
+                 31,11, 5,0xFF,0xFF,0xFF,0xFF,0xFF, 9,0xFF,0xFF,24,0xFF,0xFF,20,26,
+                 30,0xFF,0xFF,0xFF,0xFF,23,0xFF,19,29,0xFF,22,18,28,17,16,0xFF };
             uint32_t x = pm;
-            x = x & -x;                             // Isolate rightmost 1-bit.
-
-                                                // x = x * 0x450FBAF
-            x = (x << 4) | x;                       // x = x*17.
-            x = (x << 6) | x;                       // x = x*65.
-            x = (x << 16) - x;                      // x = x*65535.
-
-            return PriorityTable[x >> 26];
-        #endif  // scmRTOS_PROCESS_COUNT < 6
+            x = x & -x;
+            x = (x << 4) | x;
+            x = (x << 6) | x;
+            x = (x << 16) - x;
+            return debruijn[x >> 26];
+        }
     }
 }   //  namespace
 
@@ -397,7 +401,7 @@ namespace OS
     //
     INLINE void system_timer_handler()
     {
-        Kernel.system_timer();
+        Kernel::system_timer();
     #if scmRTOS_SYSTIMER_HOOK_ENABLE == 1
         system_timer_user_hook();
     #endif
@@ -428,30 +432,36 @@ inline void OS::TISRW::load_sp(stack_item_t* New_SP)
 }
 inline OS::TISRW::TISRW()
 {
-    if(Kernel.ISR_NestCount++ == 0)
+    uint_fast8_t nest = Kernel::ISR_NestCount;
+    Kernel::ISR_NestCount = nest + 1;
+    if(nest == 0)
     {
-        save_sp(&TKernel::ProcessTable[Kernel.CurProcPriority]->StackPointer);
+        save_sp(&TKernel::ProcessTable[Kernel::CurProcPriority].StackPointer);
     }
 }
 inline OS::TISRW::~TISRW()
 {
-    if(--Kernel.ISR_NestCount) return;
+    uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+    Kernel::ISR_NestCount = nest;
+    if(nest) return;
 
-    TPriority NextProcPriority = highest_priority(Kernel.ReadyProcessMap);
-    stack_item_t*  Next_SP = TKernel::ProcessTable[NextProcPriority]->StackPointer;
-    Kernel.CurProcPriority = NextProcPriority;
+    TPriority NextProcPriority = highest_priority(Kernel::ReadyProcessMap);
+    stack_item_t*  Next_SP = TKernel::ProcessTable[NextProcPriority].StackPointer;
+    Kernel::CurProcPriority = NextProcPriority;
     load_sp(Next_SP);
 }
 #else
 inline OS::TISRW::TISRW()
 {
-    Kernel.ISR_NestCount++;
+    Kernel::ISR_NestCount = Kernel::ISR_NestCount + 1;
 }
 INLINE OS::TISRW::~TISRW()
 {
     disable_interrupts();
-    if(--Kernel.ISR_NestCount) return;
-    Kernel.sched_isr();
+    uint_fast8_t nest = Kernel::ISR_NestCount - 1;
+    Kernel::ISR_NestCount = nest;
+    if(nest) return;
+    Kernel::sched_isr();
 }
 #endif
 

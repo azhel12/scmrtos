@@ -69,7 +69,7 @@ extern const TDebugSupportInfo DebugInfo =
 {
     PROCESS_COUNT,
     sizeof(timeout_t),
-    sizeof(timeout_t) == 2 ? 20 : 24
+    TBaseProcess::name_offset()
 };
 #endif // scmRTOS_DEBUG_ENABLE
 
@@ -103,16 +103,9 @@ void TBaseProcess::init_stack_frame( stack_item_t * Stack
 #endif // scmRTOS_DEBUG_ENABLE
 }
 
-//-----------------------------------------------------------------------------
-//
-//   Idle Process
-//
-//
-typedef OS::process<prIDLE, scmRTOS_IDLE_PROCESS_STACK_SIZE> TIdleProcess;
-
-TIdleProcess IdleProcess;
-
 //--------------------------------------------------------------------------
+// Idle process now lives in the core (OS::idle_process) — no port-local idle.
+//
 OS_INTERRUPT void OS::system_timer_isr()
 {
     scmRTOS_ISRW_TYPE ISR;
@@ -122,57 +115,6 @@ OS_INTERRUPT void OS::system_timer_isr()
     IRQ_DONE();
 }
 //------------------------------------------------------------------------------
-namespace OS {
-    extern TPriority const PriorityTable[] =
-    {
-        #if scmRTOS_PROCESS_COUNT == 1
-            static_cast<TPriority>(0xFF),
-            pr0,
-            prIDLE, pr0
-        #elif scmRTOS_PROCESS_COUNT == 2
-            static_cast<TPriority>(0xFF),
-            pr0,
-            pr1, pr0,
-            prIDLE, pr0, pr1, pr0
-        #elif scmRTOS_PROCESS_COUNT == 3
-            static_cast<TPriority>(0xFF),
-            pr0,
-            pr1, pr0,
-            pr2, pr0, pr1, pr0,
-            prIDLE, pr0, pr1, pr0, pr2, pr0, pr1, pr0
-        #elif scmRTOS_PROCESS_COUNT == 4
-            static_cast<TPriority>(0xFF),
-            pr0,
-            pr1, pr0,
-            pr2, pr0, pr1, pr0,
-            pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0,
-            prIDLE, pr0, pr1, pr0, pr2, pr0, pr1, pr0, pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0
-        #elif scmRTOS_PROCESS_COUNT == 5
-            static_cast<TPriority>(0xFF),
-            pr0,
-            pr1, pr0,
-            pr2, pr0, pr1, pr0,
-            pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0,
-            pr4, pr0, pr1, pr0, pr2, pr0, pr1, pr0, pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0,
-            prIDLE, pr0, pr1, pr0, pr2, pr0, pr1, pr0, pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0, pr4, pr0, pr1, pr0, pr2, pr0, pr1, pr0, pr3, pr0, pr1, pr0, pr2, pr0, pr1, pr0
-        #else // scmRTOS_PROCESS_COUNT > 5
-            static_cast<TPriority>(32),      static_cast<TPriority>(0),       static_cast<TPriority>(1),       static_cast<TPriority>(12),
-            static_cast<TPriority>(2),       static_cast<TPriority>(6),       static_cast<TPriority>(0xFF),    static_cast<TPriority>(13),
-            static_cast<TPriority>(3),       static_cast<TPriority>(0xFF),    static_cast<TPriority>(7),       static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(14),
-            static_cast<TPriority>(10),      static_cast<TPriority>(4),       static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(8),       static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(25),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(21),      static_cast<TPriority>(27),      static_cast<TPriority>(15),
-            static_cast<TPriority>(31),      static_cast<TPriority>(11),      static_cast<TPriority>(5),       static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(9),       static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(24),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(20),      static_cast<TPriority>(26),
-            static_cast<TPriority>(30),      static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),    static_cast<TPriority>(0xFF),
-            static_cast<TPriority>(0xFF),    static_cast<TPriority>(23),      static_cast<TPriority>(0xFF),    static_cast<TPriority>(19),
-            static_cast<TPriority>(29),      static_cast<TPriority>(0xFF),    static_cast<TPriority>(22),      static_cast<TPriority>(18),
-            static_cast<TPriority>(28),      static_cast<TPriority>(17),      static_cast<TPriority>(16),      static_cast<TPriority>(0xFF)
-        #endif  // scmRTOS_PROCESS_COUNT
-    };
-}   //namespace
+// The old order-0 PriorityTable[] is gone: highest_priority() picks a constexpr
+// direct table or de Bruijn lookup at compile time (see os_target.h).
 //--------------------------------------------------------------------------

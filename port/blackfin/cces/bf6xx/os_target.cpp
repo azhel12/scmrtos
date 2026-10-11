@@ -97,7 +97,7 @@ EX_DISPATCHED_HANDLER_NESTED(OS::system_timer_isr, a, b, c)
 
 {
     TISRW ISR;
-    Kernel.system_timer();
+    Kernel::system_timer();
 
 #if scmRTOS_SYSTIMER_HOOK_ENABLE == 1
     system_timer_user_hook();
